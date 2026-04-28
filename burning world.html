@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A Lost Piece of World</title>
+    <style>
+        /* The 2012 Burner Aesthetic */
+        body { font-family: monospace; background: #fff; color: #000; max-width: 500px; margin: auto; padding: 15px; line-height: 1.4; }
+        h2 { border-bottom: 3px solid #000; padding-bottom: 5px; text-transform: uppercase; letter-spacing: -1px; }
+        
+        textarea { width: 100%; height: 100px; border: 2px solid #000; padding: 10px; box-sizing: border-box; margin-bottom: 10px; font-size: 16px; outline: none; }
+        button { background: #fff; border: 2px solid #000; padding: 8px 12px; cursor: pointer; font-weight: bold; font-family: monospace; transition: 0.1s; }
+        button:active { background: #000; color: #fff; }
+        
+        .post-btn { width: 100%; margin-bottom: 20px; font-size: 18px; background: #000; color: #fff; }
+        
+        .post { border: 2px solid #000; padding: 12px; margin-bottom: 15px; background: #fdfdfd; position: relative; transition: all 0.3s ease; }
+        .post-header { font-size: 11px; margin-bottom: 10px; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
+        
+        /* Admin Styling */
+        .user-id { background: #000; color: #fff; padding: 2px 5px; }
+        .admin-id { background: #ff0000 !important; color: #fff !important; border: 2px solid #ffd700; box-shadow: 2px 2px 0px #000; }
+        .admin-tag { color: #ff0000; font-weight: bold; margin-left: 5px; }
+
+        .content { word-wrap: break-word; }
+        
+        .actions { display: flex; gap: 10px; margin-top: 12px; border-top: 1px dashed #000; padding-top: 8px; }
+        .actions button { font-size: 10px; border: 1px solid #000; }
+        
+        .stats { font-size: 10px; color: #666; margin-left: auto; }
+
+        #nuke-bar { height: 8px; background: #eee; width: 100%; margin-bottom: 20px; border: 2px solid #000; }
+        #nuke-progress { height: 100%; background: #ff0000; width: 0%; transition: 0.5s; }
+    </style>
+</head>
+<body>
+
+    <h2>LOST_PIECE_v1.1</h2>
+    <div id="nuke-bar" title="Server Capacity"><div id="nuke-progress"></div></div>
+    
+    <textarea id="content" placeholder="No filters. Speak freely..."></textarea>
+    <button class="post-btn" onclick="addPost()">SUBMIT TO THE VOID</button>
+
+    <div id="board"></div>
+
+    <script>
+        const STORAGE_KEY = 'anon_posts';
+        const MAX_BYTES = 100000; //
+        const ADMIN_ID = "0001"; // Set this in localStorage to be the Boss
+
+        // Initialize User ID
+        if (!localStorage.getItem('my_id')) {
+            localStorage.setItem('my_id', Math.floor(1000 + Math.random() * 8999).toString());
+        }
+        let myId = localStorage.getItem('my_id');
+
+        window.onload = renderPosts;
+
+        function addPost() {
+            const text = document.getElementById('content').value.trim();
+            if (!text) return;
+
+            let posts = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+            
+            // The NUKE Logic
+            if (JSON.stringify(posts).length > MAX_BYTES) {
+                alert("STORAGE FULL. SYSTEM WIPED FOR THE LOVE OF THE GAME.");
+                posts = [];
+            }
+
+            const newPost = {
+                id: myId,
+                pid: Math.random().toString(36).substr(2, 5),
+                content: text.replace(/</g, "&lt;"), // Quick sanitize
+                time: new Date().toLocaleTimeString(),
+                likes: 0,
+                dislikes: 0
+            };
+
+            posts.unshift(newPost);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(posts));
+            document.getElementById('content').value = '';
+            renderPosts();
+        }
+
+        function vote(pid, type) {
+            let posts = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+            const index = posts.findIndex(p => p.pid === pid);
+            if (index !== -1) {
+                posts[index][type]++;
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(posts));
+                renderPosts();
+            }
+        }
+
+        function renderPosts() {
+            const posts = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+            const container = document.getElementById('board');
+            
+            // Update Nuke Bar
+            const size = JSON.stringify(posts).length;
+            const perc = Math.min((size / MAX_BYTES) * 100, 100);
+            document.getElementById('nuke-progress').style.width = perc + "%";
+
+            container.innerHTML = posts.map(p => {
+                const isAdmin = p.id === ADMIN_ID;
+                // THE SHRINKING LOGIC: Dislikes make text smaller and fade it
+                const shrinkLevel = Math.max(16 - (p.dislikes * 1.5), 6); 
+                const opacityLevel = Math.max(1 - (p.dislikes * 0.1), 0.15);
+
+                return `
+                    <div class="post" style="opacity: ${opacityLevel}">
+                        <div class="post-header">
+                            <span class="user-id ${isAdmin ? 'admin-id' : ''}">#${p.id}</span>
+                            ${isAdmin ? '<span class="admin-tag">[MOD]</span>' : ''} 
+                            • ${p.time}
+                        </div>
+                        <div class="content" style="font-size: ${shrinkLevel}px;">
+                            ${p.content}
+                        </div>
+                        <div class="actions">
+                            <button onclick="vote('${p.pid}', 'likes')">W (+${p.likes})</button>
+                            <button onclick="vote('${p.pid}', 'dislikes')">L (+${p.dislikes})</button>
+                            <div class="stats">${p.dislikes >= 10 ? '<b>RATIOED</b>' : ''}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+    </script>
+</body>
+</html>
